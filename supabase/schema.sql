@@ -161,6 +161,14 @@ create table if not exists public.activity_log (
   updated_at timestamptz not null default now()
 );
 
+-- Migration für ältere Schema-Versionen: fehlende Spalten nachrüsten
+-- (create table if not exists ergänzt keine Spalten in bestehenden Tabellen)
+alter table public.activity_log add column if not exists actor_id   uuid references auth.users (id) on delete set null;
+alter table public.activity_log add column if not exists action     text;
+alter table public.activity_log add column if not exists details    jsonb not null default '{}'::jsonb;
+alter table public.activity_log add column if not exists created_at timestamptz not null default now();
+alter table public.activity_log add column if not exists updated_at timestamptz not null default now();
+
 -- Indizes für die häufigsten Abfragen
 create index if not exists idx_team_members_user   on public.team_members (user_id);
 create index if not exists idx_team_members_team   on public.team_members (team_id);

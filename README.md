@@ -1,13 +1,46 @@
 # Pikett-Planungsapp
 
-Eine moderne, eigenständige Web-App zur Planung von Pikett- und Bereitschaftsdiensten.
-Sie läuft komplett im Browser – **ohne Build-Schritt, ohne Server und ohne externe Abhängigkeiten**
-(nur HTML, CSS und Vanilla JavaScript).
+Eine moderne Web-App zur Planung von Pikett- und Bereitschaftsdiensten – **mit Login
+und gemeinsamer Team-Datenbank** (Supabase), damit alle Teammitglieder denselben
+Plan sehen und Änderungen live synchronisiert werden. Kein Build-Schritt nötig
+(HTML, CSS, Vanilla JavaScript + Supabase-JS-Client per CDN).
 
-## Startanleitung
+**Live:** https://sayenmuse.github.io/pikett-planungsapp/
+
+## Login & Team
+
+1. **Registrieren oder anmelden:** E-Mail + Passwort (Registrieren / Anmelden),
+   alternativ **Magic Link** per E-Mail ohne Passwort. „Passwort vergessen?“
+   sendet eine Reset-Mail. Nach der Registrierung ggf. Bestätigungs-Mail anklicken.
+2. **Team erstellen oder beitreten:** Wer ein Team erstellt, wird **Admin** und
+   erhält einen **Einladungscode** (oben in der App sichtbar, per Klick kopierbar).
+   Teammitglieder melden sich an und treten mit dem Code bei.
+3. **Mitglieder verwalten (Admin):** Im Bereich *Team* unter „Mitglieder & Zugänge“
+   Mitglieder per E-Mail hinzufügen (sie müssen sich vorher einmal angemeldet
+   haben), Rollen ändern und Logins mit Personen im Plan verknüpfen.
+4. **Rollen:** Admins dürfen alles (Personen, Planung, Einstellungen, Tausche
+   genehmigen). Mitglieder sehen den Plan, pflegen **eigene Sperrtage** und
+   erstellen **eigene Tauschanfragen**. Dafür muss ihr Login mit einer Person
+   verknüpft sein (Schritt 3).
+5. Mehrere Teams sind möglich – oben links lässt sich das aktive Team wechseln.
+   Der Sync-Status (Online / Synchronisieren / Offline) steht oben rechts.
+
+## Supabase-Konfiguration
+
+Die Verbindung steht in [`config.js`](config.js): Project URL +
+**Publishable Key** (öffentlich, durch Row Level Security abgesichert).
+⚠️ Niemals den `service_role`-Key (Secret) ins Frontend oder Repository kopieren!
+Datenbankschema: [`supabase/schema.sql`](supabase/schema.sql) (im Supabase
+SQL Editor ausführen, idempotent), Anleitung: [`supabase/INTEGRATION.md`](supabase/INTEGRATION.md).
+In Supabase müssen unter *Authentication → URL Configuration* die Site URL
+(`https://sayenmuse.github.io/pikett-planungsapp/`) und Redirect URLs
+(Pages + `http://localhost:8000/**`) eingetragen sein, sonst funktionieren
+Magic Links und Bestätigungs-Mails nicht.
+
+## Startanleitung (lokal)
 
 **Variante 1 – einfach öffnen:**
-`index.html` im Browser öffnen. Fertig.
+`index.html` im Browser öffnen. Für Login/Magic Link ist Variante 2 nötig.
 
 **Variante 2 – lokaler Webserver (empfohlen für manche Browser):**
 
@@ -57,28 +90,37 @@ Die App ist danach unter der angezeigten GitHub-Pages-Adresse erreichbar.
 
 ## Datenhaltung
 
-Alle Daten (Personen, Dienste, Sperrtage, Tauschanfragen, Einstellungen) werden
-ausschliesslich **lokal im Browser** im `localStorage` gespeichert (Schlüssel `pikett-planungsapp-v1`).
-Es werden keine Daten an einen Server gesendet.
+Alle Team-Daten (Personen, Dienste, Sperrtage, Tauschanfragen, Einstellungen)
+liegen in der **Supabase-Datenbank** (Region Zürich) und werden per Realtime
+zwischen allen angemeldeten Teammitgliedern synchronisiert. Zugriffsregeln
+(Row Level Security) sorgen dafür, dass nur Teammitglieder ihre Daten sehen
+und Mitglieder nur Eigenes ändern können.
 
 Wichtig zu wissen:
 
-- Die Daten sind an Browser und Gerät gebunden. Für ein anderes Gerät das **JSON-Backup**
-  exportieren (Bereich *Statistik*) und dort importieren.
-- Browserdaten löschen („Website-Daten löschen“) entfernt auch den Plan – deshalb regelmässig Backup erstellen.
-- Es gibt keine Benutzerkonten und keine Mehrbenutzer-Synchronisation; die App ist für eine planende Person gedacht.
+- Im Browser (`localStorage`) liegen nur ein Cache des letzten Stands
+  (Offline-Anzeige), das gewählte Team und das Design (hell/dunkel).
+- Änderungen werden automatisch gespeichert; der Sync-Status oben rechts
+  zeigt Online / Synchronisieren / Offline.
+- Für ein Backup weiterhin regelmässig das **JSON-Backup** exportieren
+  (Bereich *Statistik*); Import ersetzt die Team-Daten (nur Admin).
+- Namen und Sperrtage (inkl. „Krank“) sind Personendaten – im Team klären,
+  wer was sehen darf.
 
 ## Dateien
 
 | Datei | Zweck |
 |---|---|
-| `index.html` | Struktur und alle Bereiche der App |
+| `index.html` | Struktur, Login-/Team-Ansichten und alle Bereiche der App |
 | `styles.css` | Modernes responsives Design, hell/dunkel |
-| `app.js` | Gesamte Logik: Kalender, Drag & Drop, Auto-Planung, Tausch, Export |
+| `app.js` | Gesamte Logik: Login, Team-Sync (Supabase/Realtime), Kalender, Drag & Drop, Auto-Planung, Tausch, Export |
+| `config.js` | Supabase Project URL + Publishable Key (öffentlich) |
+| `supabase/schema.sql` | Datenbankschema, RLS-Regeln, RPCs |
+| `supabase/INTEGRATION.md` | Einrichtungs-Anleitung |
 | `README.md` | Diese Anleitung |
 
 ## Technik
 
-Vanilla HTML/CSS/JavaScript, keine Frameworks, keine CDN-Einbindungen.
+Vanilla HTML/CSS/JavaScript, keine Frameworks; einziger CDN-Client ist der Supabase-JS-Client (Auth, Datenbank, Realtime).
 Funktioniert in aktuellen Browsern (Desktop und Mobil). HTML5-Drag-&-Drop auf dem Desktop,
 Antipp-Bedienung auf Touch-Geräten.

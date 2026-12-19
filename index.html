@@ -15,15 +15,119 @@
       <div class="brand-mark" aria-hidden="true">◷</div>
       <div>
         <h1>Pikett-Planungsapp</h1>
-        <p>Fair planen. Sperrtage respektieren. Dienste einfach tauschen.</p>
+        <p>Fair planen. Sperrtage respektieren. Dienste einfach tauschen. Gemeinsam im Team.</p>
       </div>
     </div>
     <div class="header-actions">
+      <span id="syncStatus" class="sync-status" hidden></span>
+      <span id="userBar" class="user-bar" hidden>
+        <span id="userInfo" class="user-info"></span>
+        <button class="btn btn-ghost" id="logoutBtn" type="button">Abmelden</button>
+      </span>
       <button class="btn btn-ghost" id="themeToggle" type="button" aria-label="Design wechseln">◐ Design</button>
       <button class="btn btn-secondary" id="loadSampleBtn" type="button">Beispielteam laden</button>
       <button class="btn btn-primary" id="openAutoPlanBtn" type="button">✦ Automatisch planen</button>
     </div>
   </header>
+
+  <!-- ================= Login ================= -->
+  <main id="authView" class="auth-wrap" hidden>
+    <section class="panel auth-card" aria-labelledby="authTitle">
+      <div class="brand-mark auth-mark" aria-hidden="true">◷</div>
+      <h2 id="authTitle">Anmelden</h2>
+      <p class="muted">Melde dich an, um den gemeinsamen Pikett-Plan deines Teams zu sehen und zu bearbeiten.</p>
+      <div id="configWarning" class="banner banner-warning" hidden>
+        ⚠️ Die App ist noch nicht mit der Datenbank verbunden: In <code>config.js</code> fehlt der Publishable Key aus Supabase.
+      </div>
+      <div id="authMessage" class="banner" hidden role="status"></div>
+
+      <div class="segmented auth-tabs" role="tablist" aria-label="Anmeldeart">
+        <button type="button" data-auth-tab="login" class="active">Anmelden</button>
+        <button type="button" data-auth-tab="register">Registrieren</button>
+        <button type="button" data-auth-tab="magic">Magic Link</button>
+      </div>
+
+      <form id="loginForm" class="auth-form">
+        <label>E-Mail
+          <input id="loginEmail" type="email" required autocomplete="email" placeholder="name@beispiel.ch">
+        </label>
+        <label>Passwort
+          <input id="loginPassword" type="password" required autocomplete="current-password" placeholder="Dein Passwort">
+        </label>
+        <button class="btn btn-primary auth-submit" type="submit" id="loginSubmitBtn">Anmelden</button>
+        <button class="link-btn" type="button" id="forgotPasswordBtn">Passwort vergessen?</button>
+      </form>
+
+      <form id="registerForm" class="auth-form" hidden>
+        <label>Name (optional)
+          <input id="registerName" autocomplete="name" placeholder="z. B. Anna Beispiel">
+        </label>
+        <label>E-Mail
+          <input id="registerEmail" type="email" required autocomplete="email" placeholder="name@beispiel.ch">
+        </label>
+        <label>Passwort (mind. 6 Zeichen)
+          <input id="registerPassword" type="password" required minlength="6" autocomplete="new-password" placeholder="Neues Passwort wählen">
+        </label>
+        <button class="btn btn-primary auth-submit" type="submit" id="registerSubmitBtn">Konto erstellen</button>
+        <p class="muted small">Danach erhältst du evtl. eine Bestätigungs-Mail. Klicke auf den Link darin und melde dich dann hier an.</p>
+      </form>
+
+      <form id="magicForm" class="auth-form" hidden>
+        <label>E-Mail
+          <input id="magicEmail" type="email" required autocomplete="email" placeholder="name@beispiel.ch">
+        </label>
+        <button class="btn btn-primary auth-submit" type="submit" id="magicSubmitBtn">Anmeldelink per E-Mail senden</button>
+        <p class="muted small">Kein Passwort nötig: Wir senden dir einen Link, mit dem du dich direkt anmeldest.</p>
+      </form>
+
+      <form id="newPasswordForm" class="auth-form" hidden>
+        <p class="muted">Du hast einen Passwort-Reset-Link geöffnet. Wähle jetzt ein neues Passwort.</p>
+        <label>Neues Passwort (mind. 6 Zeichen)
+          <input id="newPassword" type="password" required minlength="6" autocomplete="new-password">
+        </label>
+        <button class="btn btn-primary auth-submit" type="submit" id="newPasswordSubmitBtn">Passwort speichern</button>
+      </form>
+    </section>
+  </main>
+
+  <!-- ================= Team-Auswahl ================= -->
+  <main id="teamGateView" class="auth-wrap" hidden>
+    <section class="panel auth-card wide" aria-labelledby="teamGateTitle">
+      <h2 id="teamGateTitle">Dein Team</h2>
+      <p class="muted" id="teamGateHint">Erstelle ein neues Team oder tritt mit einem Einladungscode einem bestehenden Team bei.</p>
+      <div id="myTeamsList" class="stack"></div>
+      <div class="gate-grid">
+        <form id="createTeamForm" class="form-card gate-form">
+          <h3>Neues Team erstellen</h3>
+          <p class="muted small">Du wirst automatisch Admin und erhältst einen Einladungscode für dein Team.</p>
+          <label>Teamname
+            <input id="createTeamName" required maxlength="120" placeholder="z. B. Pikett-Team Technik">
+          </label>
+          <button class="btn btn-primary" type="submit" id="createTeamBtn">Team erstellen</button>
+        </form>
+        <form id="joinTeamForm" class="form-card gate-form">
+          <h3>Team beitreten</h3>
+          <p class="muted small">Gib den Einladungscode ein, den du von deinem Team-Admin erhalten hast.</p>
+          <label>Einladungscode
+            <input id="joinTeamCode" required maxlength="32" placeholder="z. B. AB12CD34" autocomplete="off" style="text-transform:uppercase">
+          </label>
+          <button class="btn btn-secondary" type="submit" id="joinTeamBtn">Beitreten</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <div id="appView" hidden>
+  <div class="team-bar">
+    <label class="team-switch">Team
+      <select id="teamSwitcher" aria-label="Aktives Team"></select>
+    </label>
+    <span id="teamRoleInfo" class="muted small"></span>
+    <span class="grow"></span>
+    <span class="muted small">Einladungscode:</span>
+    <code id="inviteCode" class="invite-code">–</code>
+    <button class="btn btn-ghost btn-small" type="button" id="copyInviteBtn">Kopieren</button>
+  </div>
 
   <nav class="tabs" aria-label="Bereiche">
     <button class="tab active" type="button" data-tab="calendar">Kalender</button>
@@ -131,6 +235,34 @@
         </div>
       </form>
       <div id="peopleList" class="cards-grid"></div>
+
+      <hr>
+      <div class="panel-head wrap">
+        <div>
+          <h3 style="margin-top:0">Mitglieder &amp; Zugänge</h3>
+          <p class="muted">Wer sich angemeldet hat, kann per Einladungscode beitreten. Admins können Mitglieder zusätzlich per E-Mail hinzufügen, Rollen ändern und Logins mit Personen im Plan verknüpfen.</p>
+        </div>
+      </div>
+      <div id="myLinkHint" class="banner banner-info" hidden></div>
+      <form id="addMemberForm" class="form-card">
+        <label>E-Mail des Mitglieds
+          <input id="memberEmail" type="email" required placeholder="name@beispiel.ch">
+        </label>
+        <label>Rolle
+          <select id="memberRole">
+            <option value="member">Mitglied</option>
+            <option value="admin">Admin</option>
+          </select>
+        </label>
+        <label>Mit Person im Plan verknüpfen
+          <select id="memberPerson"><option value="">– keine Verknüpfung –</option></select>
+        </label>
+        <div class="row gap form-actions">
+          <button class="btn btn-primary" type="submit">Mitglied hinzufügen</button>
+        </div>
+        <p class="muted small" style="grid-column:1/-1">Die Person muss sich vorher mindestens einmal in der App angemeldet haben.</p>
+      </form>
+      <div id="membersList" class="stack"></div>
     </section>
 
     <!-- ================= Sperrtage ================= -->
@@ -227,7 +359,7 @@
       <div class="panel-head">
         <div>
           <h2 id="settingsTitle">Einstellungen</h2>
-          <p class="muted">Wähle ein Standard-Preset und passe danach die feinen Regeln an. Alles wird automatisch im Browser gespeichert.</p>
+          <p class="muted">Wähle ein Standard-Preset und passe danach die feinen Regeln an. Änderungen werden automatisch in der Team-Datenbank gespeichert und live synchronisiert.</p>
         </div>
       </div>
 
@@ -259,7 +391,7 @@
 
       <div class="danger-zone">
         <h3>Daten</h3>
-        <p class="muted">Alle Daten liegen nur lokal in diesem Browser (localStorage). Erstelle regelmässig ein JSON-Backup in der Statistik.</p>
+        <p class="muted">Alle Daten liegen in der gemeinsamen Team-Datenbank. „Zurücksetzen“ löscht Personen, Dienste, Sperrtage und Tauschanfragen dieses Teams (nur Admin). Ein JSON-Backup kannst du in der Statistik erstellen.</p>
         <div class="row gap">
           <button class="btn btn-secondary" type="button" id="loadSampleBtn3">Beispielteam laden</button>
           <button class="btn btn-danger" type="button" id="resetBtn">Alle Daten zurücksetzen</button>
@@ -267,6 +399,8 @@
       </div>
     </section>
   </main>
+
+  </div><!-- /appView -->
 
   <!-- Auto-Plan Dialog -->
   <dialog id="autoPlanDialog" class="dialog">
@@ -295,9 +429,11 @@
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
   <footer class="app-footer">
-    <p>Pikett-Planungsapp · Daten bleiben lokal in deinem Browser · Export als CSV, .ics, Text oder JSON-Backup</p>
+    <p>Pikett-Planungsapp · Gemeinsame Team-Datenbank mit Login · Export als CSV, .ics, Text oder JSON-Backup</p>
   </footer>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

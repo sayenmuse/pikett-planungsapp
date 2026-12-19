@@ -724,3 +724,98 @@ end $$;
 
 -- Fertig. Nächste Schritte stehen in INTEGRATION.md
 -- (Auth konfigurieren, Team anlegen, Frontend verbinden).
+
+-- ----------------------------------------------------------------------------
+-- Atomares Tauschen (Admin): Personen zweier Dienste austauschen.
+-- Nötig, weil Unique-Constraints (Person/Tag, Slot/Tag) einen Tausch in
+-- zwei einzelnen Updates – v. a. am selben Tag – ablehnen würden.
+-- Die Constraints werden deshalb deferrable gemacht und in den RPCs
+-- bis zum Transaktionsende aufgeschoben.
+-- ----------------------------------------------------------------------------
+do $$
+declare
+  c text;
+begin
+  foreach c in array array[
+    'assignments_team_id_date_person_id_key',
+    'assignments_team_id_date_slot_key'
+  ] loop
+    if exists (select 1 from pg_constraint where conname = c and not condeferrable) then
+      execute format('alter table public.assignments alter constraint %I deferrable initially immediate', c);
+    end if;
+  end loop;
+end $$;
+
+-- Aufruf: supabase.rpc('swap_assignments', { p_a: '…', p_b: '…' })
+create or replace function public.swap_assignments(p_a uuid, p_b uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_team_id uuid;
+  v_person_a uuid;
+  v_person_b uuid;
+begin
+  select team_id, person_id into v_team_id, v_person_a
+    from public.assignments where id = p_a;
+  if v_team_id is null then raise exception 'Dienst nicht gefunden'; end if;
+  select person_id into v_person_b
+    from public.assignments where id = p_b and team_id = v_team_id;
+  if v_person_b is null then raise exception 'Dienst nicht gefunden'; end if;
+  if not public.is_team_admin(v_team_id) then
+    raise exception 'Nur Admins dürfen Dienste tauschen';
+  end if;
+
+  set constraints deferred;
+  update public.assignments set person_id = v_person_b where id = p_a;
+  update public.assignments set person_id = v_person_a where id = p_b;
+end;
+$$;
+
+-- Tauschanfrage genehmigen: Tausch + Status in einer Transaktion.
+-- Aufruf: supabase.rpc('approve_swap', { p_swap_id: '…' })
+create or replace function public.approve_swap(p_swap_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_swap public.swap_requests%rowtype;
+  v_person_a uuid;
+  v_person_b uuid;
+begin
+  select * into v_swap from public.swap_requests where id = p_swap_id;
+  if v_swap.id is null then raise exception 'Tauschanfrage nicht gefunden'; end if;
+  if not public.is_team_admin(v_swap.team_id) then
+    raise exception 'Nur Admins dürfen Tauschanfragen genehmigen';
+  end if;
+  if v_swap.status <> 'pending' then
+    raise exception 'Tauschanfrage ist nicht mehr offen';
+  end if;
+
+  select person_id into v_person_a from public.assignments where id = v_swap.from_assignment_id;
+  select person_id into v_person_b from public.assignments where id = v_swap.to_assignment_id;
+  if v_person_a is null or v_person_b is null then
+    raise exception 'Ein Dienst existiert nicht mehr';
+  end if;
+
+  set constraints deferred;
+  update public.assignments set person_id = v_person_b where id = v_swap.from_assignment_id;
+  update public.assignments set person_id = v_person_a where id = v_swap.to_assignment_id;
+  update public.swap_requests
+     set status = 'approved', decided_by = auth.uid(), decided_at = now()
+   where id = p_swap_id;
+
+  insert into public.activity_log (team_id, actor_id, action, details)
+  values (v_swap.team_id, auth.uid(), 'swap_approved',
+          jsonb_build_object('swap_id', p_swap_id));
+end;
+$$;
+
+revoke all on function public.swap_assignments(uuid, uuid) from public;
+revoke all on function public.approve_swap(uuid) from public;
+grant execute on function public.swap_assignments(uuid, uuid) to authenticated;
+grant execute on function public.approve_swap(uuid) to authenticated;

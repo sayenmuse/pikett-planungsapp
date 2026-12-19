@@ -776,7 +776,7 @@ begin
     raise exception 'Nur Admins dürfen Dienste tauschen';
   end if;
 
-  set constraints deferred;
+  set constraints all deferred;
   update public.assignments set person_id = v_person_b where id = p_a;
   update public.assignments set person_id = v_person_a where id = p_b;
 end;
@@ -810,7 +810,7 @@ begin
     raise exception 'Ein Dienst existiert nicht mehr';
   end if;
 
-  set constraints deferred;
+  set constraints all deferred;
   update public.assignments set person_id = v_person_b where id = v_swap.from_assignment_id;
   update public.assignments set person_id = v_person_a where id = v_swap.to_assignment_id;
   update public.swap_requests

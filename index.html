@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Moderne Pikett-Planungsapp mit Drag & Drop, Sperrtagen, automatischer Planung und Tauschmöglichkeiten.">
+  <title>Pikett-Planungsapp</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Zum Inhalt springen</a>
+
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">◷</div>
+      <div>
+        <h1>Pikett-Planungsapp</h1>
+        <p>Fair planen. Sperrtage respektieren. Dienste einfach tauschen.</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="btn btn-ghost" id="themeToggle" type="button" aria-label="Design wechseln">◐ Design</button>
+      <button class="btn btn-secondary" id="loadSampleBtn" type="button">Beispielteam laden</button>
+      <button class="btn btn-primary" id="openAutoPlanBtn" type="button">✦ Automatisch planen</button>
+    </div>
+  </header>
+
+  <nav class="tabs" aria-label="Bereiche">
+    <button class="tab active" type="button" data-tab="calendar">Kalender</button>
+    <button class="tab" type="button" data-tab="team">Team</button>
+    <button class="tab" type="button" data-tab="blocks">Sperrtage</button>
+    <button class="tab" type="button" data-tab="swaps">Tausch <span class="badge" id="swapBadge" hidden>0</span></button>
+    <button class="tab" type="button" data-tab="stats">Statistik</button>
+    <button class="tab" type="button" data-tab="settings">Einstellungen</button>
+  </nav>
+
+  <main id="main" class="layout">
+    <!-- ================= Kalender ================= -->
+    <section class="panel tab-panel active" id="panel-calendar" aria-labelledby="calendarTitle">
+      <div class="panel-head wrap">
+        <div>
+          <h2 id="calendarTitle">Kalender</h2>
+          <p class="muted" id="calendarHint">Person auf einen Tag ziehen oder antippen und dann den Tag wählen. Dienste lassen sich zwischen Tagen ziehen; Dienst antippen und danach einen anderen Dienst antippen, um zu tauschen.</p>
+        </div>
+        <div class="toolbar" role="group" aria-label="Kalendersteuerung">
+          <button class="btn btn-ghost" id="prevMonthBtn" type="button" aria-label="Vorheriger Monat">‹</button>
+          <button class="btn btn-ghost" id="todayBtn" type="button">Heute</button>
+          <strong id="monthLabel" class="month-label"></strong>
+          <button class="btn btn-ghost" id="nextMonthBtn" type="button" aria-label="Nächster Monat">›</button>
+          <span class="segmented" role="group" aria-label="Ansicht">
+            <button type="button" id="monthViewBtn" class="active">Monat</button>
+            <button type="button" id="listViewBtn">Liste</button>
+          </span>
+        </div>
+      </div>
+
+      <div id="conflictBanner" class="banner banner-warning" hidden></div>
+      <div id="selectionBanner" class="banner banner-info" hidden></div>
+
+      <div class="calendar-layout">
+        <div class="calendar-main">
+          <div id="emptyState" class="empty-state" hidden>
+            <div class="empty-icon" aria-hidden="true">◎</div>
+            <h3>Noch kein Team angelegt</h3>
+            <p>Lege im Bereich <strong>Team</strong> Personen an – oder lade ein klar gekennzeichnetes Beispielteam, um alles sofort auszuprobieren.</p>
+            <div class="row gap">
+              <button class="btn btn-primary" type="button" data-goto="team">Personen anlegen</button>
+              <button class="btn btn-secondary" type="button" id="loadSampleBtn2">Beispielteam laden</button>
+            </div>
+          </div>
+
+          <div id="monthView">
+            <div class="weekday-row" aria-hidden="true">
+              <span>Mo</span><span>Di</span><span>Mi</span><span>Do</span><span>Fr</span><span>Sa</span><span>So</span>
+            </div>
+            <div id="calendarGrid" class="calendar-grid" aria-label="Monatskalender"></div>
+          </div>
+          <div id="listView" class="list-view" hidden></div>
+
+          <div class="legend" aria-label="Legende">
+            <span><i class="dot dot-duty"></i> Dienst</span>
+            <span><i class="dot dot-block"></i> Sperrtag</span>
+            <span><i class="dot dot-lock"></i> Fixiert</span>
+            <span><i class="dot dot-conflict"></i> Konflikt</span>
+            <span><i class="dot dot-gap"></i> Unbesetzt</span>
+          </div>
+        </div>
+
+        <aside class="side-card" aria-labelledby="paletteTitle">
+          <h3 id="paletteTitle">Team</h3>
+          <p class="muted small">Ziehen oder antippen, dann Tag wählen.</p>
+          <div id="peoplePalette" class="palette"></div>
+
+          <hr>
+          <h3 id="dayDetailTitle">Tag auswählen</h3>
+          <div id="dayDetail" class="day-detail">
+            <p class="muted">Klicke auf einen Tag, um Dienste zuzuweisen, zu fixieren oder Ersatzvorschläge zu sehen.</p>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ================= Team ================= -->
+    <section class="panel tab-panel" id="panel-team" aria-labelledby="teamTitle">
+      <div class="panel-head">
+        <div>
+          <h2 id="teamTitle">Teamverwaltung</h2>
+          <p class="muted">Pensum/Gewichtung steuert die faire Verteilung: 100&nbsp;% = voll, 50&nbsp;% = etwa halb so viele Dienste.</p>
+        </div>
+      </div>
+      <form id="personForm" class="form-card">
+        <input type="hidden" id="personId">
+        <label>Name
+          <input id="personName" required maxlength="60" placeholder="z. B. Anna Beispiel" autocomplete="off">
+        </label>
+        <label>Rolle / Funktion
+          <input id="personRole" maxlength="60" placeholder="z. B. Technik" autocomplete="off">
+        </label>
+        <label>Farbe
+          <input id="personColor" type="color" value="#6366f1">
+        </label>
+        <label>Pensum in %
+          <input id="personWeight" type="number" min="10" max="200" step="5" value="100" required>
+        </label>
+        <label class="check-label">
+          <input id="personActive" type="checkbox" checked> Aktiv für Planung
+        </label>
+        <div class="row gap form-actions">
+          <button class="btn btn-primary" type="submit" id="personSubmitBtn">Person hinzufügen</button>
+          <button class="btn btn-ghost" type="button" id="personCancelBtn" hidden>Abbrechen</button>
+        </div>
+      </form>
+      <div id="peopleList" class="cards-grid"></div>
+    </section>
+
+    <!-- ================= Sperrtage ================= -->
+    <section class="panel tab-panel" id="panel-blocks" aria-labelledby="blocksTitle">
+      <div class="panel-head">
+        <div>
+          <h2 id="blocksTitle">Sperrtage &amp; Abwesenheiten</h2>
+          <p class="muted">Die automatische Planung überspringt diese Zeiträume. Manuell zugewiesene Dienste an Sperrtagen werden als Konflikt markiert.</p>
+        </div>
+      </div>
+      <form id="blockForm" class="form-card">
+        <label>Person
+          <select id="blockPerson" required></select>
+        </label>
+        <label>Von
+          <input id="blockStart" type="date" required>
+        </label>
+        <label>Bis
+          <input id="blockEnd" type="date" required>
+        </label>
+        <label>Grund
+          <select id="blockReason">
+            <option>Ferien</option>
+            <option>Krank</option>
+            <option>Wunschfrei</option>
+            <option>Sonstiges</option>
+          </select>
+        </label>
+        <label>Notiz (optional)
+          <input id="blockNote" maxlength="120" placeholder="z. B. Weiterbildung" autocomplete="off">
+        </label>
+        <div class="row gap form-actions">
+          <button class="btn btn-primary" type="submit">Sperrzeitraum speichern</button>
+        </div>
+      </form>
+      <div id="blocksList" class="stack"></div>
+    </section>
+
+    <!-- ================= Tausch ================= -->
+    <section class="panel tab-panel" id="panel-swaps" aria-labelledby="swapsTitle">
+      <div class="panel-head">
+        <div>
+          <h2 id="swapsTitle">Tauschmöglichkeiten</h2>
+          <p class="muted">Direkt im Kalender per Drag &amp; Drop oder Antippen tauschen – oder hier eine Tauschanfrage erstellen, die genehmigt oder abgelehnt werden kann.</p>
+        </div>
+      </div>
+      <form id="swapForm" class="form-card">
+        <label>Dienst A
+          <select id="swapFrom" required></select>
+        </label>
+        <label>Dienst B (Tauschpartner)
+          <select id="swapTo" required></select>
+        </label>
+        <label>Nachricht (optional)
+          <input id="swapNote" maxlength="160" placeholder="z. B. Familienfest an diesem Wochenende" autocomplete="off">
+        </label>
+        <div class="row gap form-actions">
+          <button class="btn btn-primary" type="submit">Tauschanfrage erstellen</button>
+        </div>
+      </form>
+      <div id="swapsList" class="stack"></div>
+    </section>
+
+    <!-- ================= Statistik ================= -->
+    <section class="panel tab-panel" id="panel-stats" aria-labelledby="statsTitle">
+      <div class="panel-head wrap">
+        <div>
+          <h2 id="statsTitle">Statistik &amp; Fairness</h2>
+          <p class="muted">Auswertung aller geplanten Dienste. Der Soll-Anteil folgt dem Pensum der aktiven Personen.</p>
+        </div>
+        <div class="toolbar">
+          <button class="btn btn-secondary" type="button" data-export="csv">CSV</button>
+          <button class="btn btn-secondary" type="button" data-export="ics">Kalender (.ics)</button>
+          <button class="btn btn-secondary" type="button" data-export="txt">Text</button>
+          <button class="btn btn-secondary" type="button" data-export="json">JSON-Backup</button>
+          <label class="btn btn-ghost file-btn">JSON importieren
+            <input id="importJsonInput" type="file" accept="application/json,.json" hidden>
+          </label>
+        </div>
+      </div>
+      <div id="statsSummary" class="stats-summary"></div>
+      <div class="table-wrap">
+        <table class="stats-table">
+          <thead>
+            <tr><th>Person</th><th>Dienste</th><th>Wochenenden</th><th>Anteil</th><th>Soll (Pensum)</th><th>Verteilung</th></tr>
+          </thead>
+          <tbody id="statsBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ================= Einstellungen ================= -->
+    <section class="panel tab-panel" id="panel-settings" aria-labelledby="settingsTitle">
+      <div class="panel-head">
+        <div>
+          <h2 id="settingsTitle">Einstellungen</h2>
+          <p class="muted">Wähle ein Standard-Preset und passe danach die feinen Regeln an. Alles wird automatisch im Browser gespeichert.</p>
+        </div>
+      </div>
+
+      <h3>Standard-Presets</h3>
+      <div id="presetGrid" class="preset-grid"></div>
+
+      <form id="settingsForm" class="form-card settings-form">
+        <label>Personen pro Tag
+          <input id="setPeoplePerDay" type="number" min="1" max="6" step="1">
+        </label>
+        <label>Mindestabstand / Ruhezeit (Tage zwischen Diensten)
+          <input id="setMinRest" type="number" min="0" max="14" step="1">
+        </label>
+        <label>Maximale Dienste pro Person im Planungszeitraum (0 = unbegrenzt)
+          <input id="setMaxPerPerson" type="number" min="0" max="366" step="1">
+        </label>
+        <label>Design
+          <select id="setTheme">
+            <option value="auto">Automatisch (System)</option>
+            <option value="light">Hell</option>
+            <option value="dark">Dunkel</option>
+          </select>
+        </label>
+        <label class="check-label"><input id="setWeekends" type="checkbox"> Wochenenden einplanen</label>
+        <label class="check-label"><input id="setFairness" type="checkbox"> Faire Verteilung nach Pensum</label>
+        <label class="check-label"><input id="setWeekendBalance" type="checkbox"> Wochenend-Ausgleich berücksichtigen</label>
+        <label class="check-label"><input id="setAvoidConsecutive" type="checkbox"> Aufeinanderfolgende Dienste möglichst vermeiden</label>
+      </form>
+
+      <div class="danger-zone">
+        <h3>Daten</h3>
+        <p class="muted">Alle Daten liegen nur lokal in diesem Browser (localStorage). Erstelle regelmässig ein JSON-Backup in der Statistik.</p>
+        <div class="row gap">
+          <button class="btn btn-secondary" type="button" id="loadSampleBtn3">Beispielteam laden</button>
+          <button class="btn btn-danger" type="button" id="resetBtn">Alle Daten zurücksetzen</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Auto-Plan Dialog -->
+  <dialog id="autoPlanDialog" class="dialog">
+    <form method="dialog" class="dialog-card" id="autoPlanForm">
+      <div class="panel-head">
+        <div>
+          <h2>Automatische Planung</h2>
+          <p class="muted" id="autoPlanPresetInfo"></p>
+        </div>
+        <button class="btn btn-ghost" type="button" id="closeAutoPlanBtn" aria-label="Schliessen">✕</button>
+      </div>
+      <div class="form-grid">
+        <label>Von <input id="autoStart" type="date" required></label>
+        <label>Bis <input id="autoEnd" type="date" required></label>
+      </div>
+      <label class="check-label"><input id="autoOverwrite" type="checkbox" checked> Bestehende, nicht fixierte Dienste im Zeitraum ersetzen</label>
+      <p class="muted small">Fixierte Dienste (🔒) und Sperrtage werden immer respektiert. Lücken und Konflikte erscheinen danach im Bericht.</p>
+      <div id="autoReport" class="report" hidden></div>
+      <div class="row gap end">
+        <button class="btn btn-ghost" type="button" id="cancelAutoPlanBtn">Abbrechen</button>
+        <button class="btn btn-primary" type="submit" id="runAutoPlanBtn">Planung erstellen</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <footer class="app-footer">
+    <p>Pikett-Planungsapp · Daten bleiben lokal in deinem Browser · Export als CSV, .ics, Text oder JSON-Backup</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

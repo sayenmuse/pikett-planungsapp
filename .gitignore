@@ -1,0 +1,12 @@
+# Betriebssystem / Editoren
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Lokale Exporte & Backups (enthalten ggf. echte Plandaten)
+pikett-plan.csv
+pikett-plan.ics
+pikett-plan.txt
+pikett-backup.json
